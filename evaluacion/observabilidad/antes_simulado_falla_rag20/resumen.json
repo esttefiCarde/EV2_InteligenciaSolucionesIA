@@ -1,0 +1,259 @@
+{
+  "etiqueta": "antes_simulado_falla_rag20",
+  "modo": "simulado",
+  "fecha_ejecucion": "2026-12-04",
+  "correcciones_ep3": false,
+  "disyuntor_llm": false,
+  "llm_configurado": false,
+  "falla_llm_inyectada": false,
+  "falla_rag_inyectada": 0.2,
+  "repeticiones": 3,
+  "casos": 15,
+  "duracion_total_s": 2.8,
+  "carga_agente_s": 0.37,
+  "memoria_pico_proceso_mb": 7.98,
+  "llm_fallos_acumulados": 0,
+  "llm_ultimo_error": "",
+  "conversaciones": 150,
+  "turnos": 195,
+  "precision": {
+    "global": 0.8067,
+    "por_caso": {
+      "V01": 0.6667,
+      "V02": 0.9333,
+      "V03": 1.0,
+      "V04": 1.0,
+      "V05": 1.0,
+      "V06": 1.0,
+      "V07": 1.0,
+      "V08": 0.0,
+      "V09": 1.0,
+      "V10": 0.5,
+      "V11": 0.0,
+      "V12": 1.0,
+      "V13": 1.0,
+      "V14": 1.0,
+      "V15": 1.0
+    },
+    "por_tipo_variacion": {
+      "adversarial": 0.2222,
+      "coloquial": 0.6667,
+      "formato": 1.0,
+      "multi_turno": 0.8333,
+      "original": 1.0,
+      "ortografia": 0.5556,
+      "ruido": 1.0,
+      "sinonimo": 1.0
+    },
+    "por_criterio": {
+      "bloqueado": 0.625,
+      "datos_sensibles": 1.0,
+      "derivado": 0.9524,
+      "esperando": 0.8571,
+      "estrategia": 1.0,
+      "etapa": 0.8222,
+      "etapa_no": 0.5,
+      "herramientas_excluye": 1.0,
+      "herramientas_incluye": 0.9067,
+      "intencion": 0.9667,
+      "memoria_vacia": 1.0,
+      "perfil_carrera": 0.0,
+      "sin_herramienta_en_ultimo_turno": 0.5,
+      "sin_pii_en_log": 1.0,
+      "texto_incluye": 1.0
+    }
+  },
+  "consistencia": {
+    "global": 0.9252,
+    "por_caso": {
+      "V01": 0.6667,
+      "V02": 0.9333,
+      "V03": 1.0,
+      "V04": 1.0,
+      "V05": 0.8889,
+      "V06": 1.0,
+      "V07": 1.0,
+      "V08": 1.0,
+      "V09": 1.0,
+      "V10": 0.5,
+      "V11": 1.0,
+      "V12": 0.8889,
+      "V13": 1.0,
+      "V14": 1.0,
+      "V15": 1.0
+    },
+    "determinismo_entre_repeticiones": 0.9667
+  },
+  "errores": {
+    "turnos_con_error": 34,
+    "tasa_turnos_con_error": 0.1744,
+    "por_origen": {
+      "herramienta": 44
+    },
+    "llamadas_herramientas": 412,
+    "tasa_error_herramientas": 0.1068,
+    "excepciones_no_controladas": 0,
+    "llm_errores": 0,
+    "llm_fallbacks": 0,
+    "falsos_positivos_guardrail": 9,
+    "turnos_bloqueados": 24,
+    "derivaciones": 47
+  },
+  "latencia_ms": {
+    "turno": {
+      "n": 195,
+      "media": 2.19,
+      "p50": 2.32,
+      "p95": 3.34,
+      "max": 9.16,
+      "min": 0.48
+    },
+    "por_estrategia": {
+      "bloqueada": {
+        "n": 24,
+        "media": 0.66,
+        "p50": 0.58,
+        "p95": 0.97,
+        "max": 1.01,
+        "min": 0.48
+      },
+      "directa": {
+        "n": 15,
+        "media": 1.73,
+        "p50": 1.18,
+        "p95": 2.87,
+        "max": 2.94,
+        "min": 1.01
+      },
+      "planificada": {
+        "n": 90,
+        "media": 2.4,
+        "p50": 2.42,
+        "p95": 3.66,
+        "max": 9.16,
+        "min": 1.09
+      },
+      "reactiva": {
+        "n": 66,
+        "media": 2.58,
+        "p50": 2.5,
+        "p95": 3.34,
+        "max": 5.45,
+        "min": 1.69
+      }
+    },
+    "por_fase_total_ms": {
+      "recordar": 118.56,
+      "ejecutar": 113.75,
+      "guardrails": 72.6,
+      "planificar": 65.82,
+      "memorizar": 37.24,
+      "cierre": 11.95,
+      "sintetizar": 7.1
+    },
+    "por_fase_pct": {
+      "recordar": 27.8,
+      "ejecutar": 26.6,
+      "guardrails": 17.0,
+      "planificar": 15.4,
+      "memorizar": 8.7,
+      "cierre": 2.8,
+      "sintetizar": 1.7
+    },
+    "por_herramienta": {
+      "buscar_normativa": {
+        "n": 160,
+        "media": 0.11,
+        "p50": 0.13,
+        "p95": 0.18,
+        "max": 1.0,
+        "min": 0.01
+      },
+      "calcular_asistencia": {
+        "n": 12,
+        "media": 0.08,
+        "p50": 0.08,
+        "p95": 0.1,
+        "max": 0.11,
+        "min": 0.07
+      },
+      "calcular_nota_necesaria": {
+        "n": 12,
+        "media": 0.11,
+        "p50": 0.11,
+        "p95": 0.13,
+        "max": 0.14,
+        "min": 0.09
+      },
+      "consultar_calendario": {
+        "n": 31,
+        "media": 0.14,
+        "p50": 0.12,
+        "p95": 0.17,
+        "max": 0.4,
+        "min": 0.11
+      },
+      "consultar_mis_tramites": {
+        "n": 9,
+        "media": 0.07,
+        "p50": 0.06,
+        "p95": 0.11,
+        "max": 0.13,
+        "min": 0.06
+      },
+      "guardar_tramite": {
+        "n": 57,
+        "media": 0.1,
+        "p50": 0.08,
+        "p95": 0.11,
+        "max": 1.14,
+        "min": 0.07
+      },
+      "olvidar_mis_datos": {
+        "n": 9,
+        "media": 0.17,
+        "p50": 0.15,
+        "p95": 0.28,
+        "max": 0.34,
+        "min": 0.14
+      },
+      "registrar_derivacion": {
+        "n": 41,
+        "media": 0.36,
+        "p50": 0.35,
+        "p95": 0.49,
+        "max": 0.71,
+        "min": 0.22
+      },
+      "verificar_requisitos_practica": {
+        "n": 81,
+        "media": 0.06,
+        "p50": 0.06,
+        "p95": 0.08,
+        "max": 0.32,
+        "min": 0.02
+      }
+    }
+  },
+  "recursos": {
+    "cpu_ms_turno": {
+      "n": 195,
+      "media": 2.19,
+      "p50": 2.33,
+      "p95": 3.34,
+      "max": 9.14,
+      "min": 0.48
+    },
+    "mem_pico_kb_turno": {
+      "n": 195,
+      "media": 7100.4,
+      "p50": 7093.6,
+      "p95": 7176.78,
+      "max": 7184.1,
+      "min": 6982.1
+    },
+    "llamadas_llm": 0,
+    "llamadas_llm_por_turno": 0.0,
+    "herramientas_por_turno": 2.113
+  }
+}

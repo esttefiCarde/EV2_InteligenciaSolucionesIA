@@ -16,6 +16,8 @@ requests>=2.31
 beautifulsoup4>=4.12
 # Interfaz y utilidades
 streamlit>=1.35
+altair>=5.0            # gráficos del dashboard de observabilidad (EP3)
+pandas>=2.0
 python-dotenv>=1.0
 # Pruebas
 pytest>=8.0

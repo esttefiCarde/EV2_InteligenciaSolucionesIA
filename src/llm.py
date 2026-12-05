@@ -1,7 +1,8 @@
 """Fábrica del LLM (GitHub Models, API compatible con OpenAI) y de los embeddings locales con fallback inteligente."""
 import re
+import time
 
-from .config import EMBEDDING_MODEL, GITHUB_TOKEN, LLM_BASE_URL, LLM_MODEL
+from .config import (EMBEDDING_MODEL, GITHUB_TOKEN, LLM_BASE_URL, LLM_DISYUNTOR, LLM_ENFRIAMIENTO_SEG, LLM_MODEL)
 
 try:
     from langchain_core.callbacks import BaseCallbackHandler
@@ -10,10 +11,12 @@ except ImportError:  # pragma: no cover
 
 
 class ContadorLLM(BaseCallbackHandler):
-    """Cuenta las llamadas al LLM: el agente informa cuántas usa cada turno (costo y cuota)."""
+    """Cuenta las llamadas al LLM, sus errores y las respuestas de respaldo (observabilidad: costo y fallas)."""
 
     def __init__(self):
         self.llamadas = 0
+        self.errores = 0
+        self.fallbacks = 0
 
     def on_chat_model_start(self, *args, **kwargs):
         self.llamadas += 1
@@ -21,8 +24,62 @@ class ContadorLLM(BaseCallbackHandler):
     def on_llm_start(self, *args, **kwargs):
         self.llamadas += 1
 
+    def on_llm_error(self, *args, **kwargs):
+        self.errores += 1
+
 
 CONTADOR = ContadorLLM()
+
+
+class EstadoLLM:
+    """Disyuntor (circuit breaker) del LLM remoto.
+
+    Hallazgo de la EP3: tras el retiro de GitHub Models (30-07-2026) el endpoint responde HTTP 200 con el
+    texto «OK», cada llamada falla y el agente recurre al respaldo, pero lo intenta de nuevo en cada paso
+    y cada turno. Tras un fallo, el disyuntor se abre: durante `enfriamiento` segundos no se llama al LLM y
+    se usa directamente el respaldo local, así una caída del proveedor no multiplica la latencia."""
+
+    def __init__(self, activo: bool = LLM_DISYUNTOR, enfriamiento: int = LLM_ENFRIAMIENTO_SEG):
+        self.activo = activo
+        self.enfriamiento = enfriamiento
+        self.abierto_hasta = 0.0
+        self.fallos = 0
+        self.ultimo_error = ""
+
+    def disponible(self) -> bool:
+        return not self.activo or time.time() >= self.abierto_hasta
+
+    def registrar_fallo(self, error) -> None:
+        self.fallos += 1
+        self.ultimo_error = f"{type(error).__name__}: {str(error)[:150]}" if isinstance(error, BaseException) else str(error)
+        if self.activo:
+            self.abierto_hasta = time.time() + self.enfriamiento
+
+    def registrar_exito(self) -> None:
+        self.abierto_hasta = 0.0
+
+    def reiniciar(self) -> None:
+        self.abierto_hasta, self.fallos, self.ultimo_error = 0.0, 0, ""
+
+
+ESTADO_LLM = EstadoLLM()
+
+
+def verificar_llm(chat) -> tuple:
+    """Prueba de salud: una llamada mínima al iniciar. Devuelve (ok, detalle).
+    Detecta proveedores caídos que no responden con un error HTTP (como el «OK» de GitHub Models)."""
+    if chat is None:
+        return False, "sin token: el agente usa sus reglas"
+    try:
+        respuesta = chat.invoke("Responde solo con la palabra: listo")
+        texto = getattr(respuesta, "content", "")
+        if not isinstance(texto, str) or not texto.strip():
+            raise ValueError("respuesta vacía del LLM")
+        ESTADO_LLM.registrar_exito()
+        return True, "LLM disponible"
+    except Exception as e:
+        ESTADO_LLM.registrar_fallo(e)
+        return False, ESTADO_LLM.ultimo_error
 
 
 def hay_token() -> bool:
@@ -96,9 +153,16 @@ def crear_generador():
                   | crear_chat_llm(max_tokens=500) | StrOutputParser())
 
         def invocar_o_fallback(system: str, user: str) -> str:
+            if not ESTADO_LLM.disponible():  # disyuntor abierto: no se insiste con un proveedor caído
+                CONTADOR.fallbacks += 1
+                return _generador_fallback(system, user)
             try:
-                return cadena.invoke({"system": system, "user": user})
-            except Exception as e:
+                texto = cadena.invoke({"system": system, "user": user})
+                ESTADO_LLM.registrar_exito()
+                return texto
+            except Exception as e:  # el error lo cuenta CONTADOR.on_llm_error
+                CONTADOR.fallbacks += 1
+                ESTADO_LLM.registrar_fallo(e)
                 print(f"[WARN] Error invocando LLM remoto ({e}). Usando generador local.")
                 return _generador_fallback(system, user)
 

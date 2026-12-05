@@ -1,6 +1,6 @@
 # Asistente Inteligente para Estudiantes Duoc UC · Agente con herramientas, memoria y planificación
 
-Evaluación Parcial N°2 · ISY0101 Ingeniería de Soluciones con IA · Duoc UC
+Evaluaciones Parciales N°2 y N°3 · ISY0101 Ingeniería de Soluciones con IA · Duoc UC
 Integrantes: Estephany Cárdenas · Yannella Castilla
 
 En la EP1 construimos un sistema multiagente con RAG que responde consultas de estudiantes **solo con documentos
@@ -180,17 +180,20 @@ el agente replanifica para no generarlo.
 ## Ejecución paso a paso (Windows PowerShell)
 
 Requisitos: Python 3.11+ y unos 1,5 GB libres (PyTorch y el modelo de embeddings se descargan la primera vez).
-Opcional: un token de GitHub con acceso a **GitHub Models**.
+Opcional: un token de GitHub con acceso a **GitHub Models**. **GitHub retiró GitHub Models el 30-07-2026**: hoy el
+endpoint responde «OK» a todo, así que conviene dejar `GITHUB_TOKEN` vacío. Si queda un token, la prueba de salud
+del inicio detecta la falla y el agente arranca en modo reglas (ver *Observabilidad (EP3)*).
 
 ```powershell
-git clone https://github.com/Yannnella/asistente_estudiantes_duoc.git
-cd asistente_estudiantes_duoc
+git clone https://github.com/esttefiCarde/EV2_InteligenciaSolucionesIA.git
+cd EV2_InteligenciaSolucionesIA
 python -m venv venv
 venv\Scripts\Activate         # si falla: Set-ExecutionPolicy -Scope Process Bypass
 pip install -r requirements.txt
 copy .env.example .env             # y escribe tu GITHUB_TOKEN en .env
 python -m src.ingest --reset       # indexa los documentos (primera vez o al cambiarlos)
 streamlit run app.py               # chat + panel de plan, traza y memoria
+streamlit run dashboard.py         # dashboard de observabilidad (EP3)
 ```
 
 **Sin token**, el agente funciona completo en modo local: el Manager planifica por reglas y el RAG responde de forma
@@ -257,6 +260,89 @@ cada turno) en `evidencia/transcripcion_agente_<modo>.md`. La corrida con token 
   latencia. Para ver las llamadas internas en LangSmith basta con definir `LANGSMITH_TRACING=true` y
   `LANGSMITH_API_KEY` en `.env`.
 
+## Observabilidad (EP3)
+
+En la EP3 instrumentamos el agente para medir su comportamiento con **datos variables**, analizar sus registros de
+ejecución, visualizarlos en un dashboard y corregir lo que los datos mostraron.
+
+### Qué se mide
+
+Cada turno escribe un evento en `logs/observabilidad.jsonl` (`src/observabilidad.py`):
+
+| Métrica | Cómo se obtiene | Indicador |
+|---|---|---|
+| **Precisión** | % de conversaciones cuyo último turno cumple lo esperado (intención, herramientas, etapa guardada, derivación, bloqueo…) | IE1 |
+| **Consistencia** | % de ejecuciones de un caso que toman la decisión más frecuente, entre variantes de redacción y repeticiones | IE1 |
+| **Frecuencia de errores** | % de turnos con error, % de llamadas a herramientas con error, errores y *fallbacks* del LLM, falsos positivos de los guardrails | IE1 |
+| **Latencia** | ms por turno (p50, p95, máx.), por estrategia, por **fase** del flujo y por **herramienta** | IE2 |
+| **Uso de recursos** | CPU por turno (`process_time`), memoria pico por turno (`tracemalloc`), llamadas al LLM y herramientas por turno | IE2 |
+
+Las fases son `guardrails → recordar → react → planificar → ejecutar → sintetizar → memorizar`; su suma es la latencia
+del turno, así que el reparto muestra exactamente dónde se va el tiempo.
+
+### Escenarios con variabilidad de datos
+
+`evaluacion/escenarios_variabilidad.json` tiene 15 casos (V01–V15). Cada uno es una necesidad del estudiante escrita de
+varias formas: original, sinónimos, faltas de ortografía, otro formato de números, ruido (mayúsculas, signos),
+registro coloquial, varios mensajes y frases adversariales que se parecen a otra cosa. Cada variante se repite 3 veces
+(50 variantes × 3 = 150 conversaciones, 195 turnos por corrida). También se pueden **inyectar fallas**: un LLM caído
+como el de GitHub Models (`--falla-llm`) o fallas aleatorias de la búsqueda documental (`--falla-rag 0.2`).
+
+### Cómo ejecutarlo
+
+```powershell
+python scripts/observar_agente.py --antes            # línea base: el agente con el comportamiento de la EP2
+python scripts/observar_agente.py                    # agente actual (con las correcciones de la EP3)
+python scripts/observar_agente.py --antes --falla-llm
+python scripts/observar_agente.py --falla-llm
+python scripts/observar_agente.py --falla-rag 0.2
+python scripts/analizar_logs.py --corrida despues_real                 # hallazgos → evidencia/
+python scripts/analizar_logs.py --comparar antes_real despues_real     # tabla antes / después
+python scripts/graficos_observabilidad.py                              # PNG para el informe → docs/observabilidad/
+streamlit run dashboard.py
+```
+
+Sin argumento `--simulado` se usa el índice real de ChromaDB (hay que haber corrido `python -m src.ingest --reset`).
+Con `--simulado` se usa un RAG de prueba: no necesita red ni modelos y sus resultados son reproducibles. Cada corrida
+queda en `evaluacion/observabilidad/<etiqueta>/` (`turnos.jsonl`, `corridas.jsonl`, `resumen.json`).
+`--antes` reproduce la EP2 con los interruptores `CORRECCIONES_EP3=0` y `LLM_DISYUNTOR=0`, para comparar con los mismos
+escenarios.
+
+### Dashboard
+
+`streamlit run dashboard.py` muestra una corrida y la compara con otra (por defecto, *después* contra *antes*):
+indicadores con su variación, precisión por tipo de variación y por caso, consistencia, distribución de la latencia,
+reparto del tiempo por fase, latencia y tasa de error por herramienta, errores del LLM acumulados, hallazgos automáticos,
+los turnos más lentos con su evento completo, y los controles de privacidad. También puede leer el uso real de la app.
+
+### Análisis de registros
+
+`scripts/analizar_logs.py` aplica reglas explícitas sobre el log (`src/analisis_logs.py`): turnos atípicos (sobre el p95
+y la regla de Tukey, o más de 10 veces la mediana), fase y herramienta que concentran el tiempo, errores y *fallbacks*
+del LLM, herramientas con fallas, conversaciones incorrectas por caso, inconsistencias entre variantes, bloqueos de los
+guardrails y datos personales en el log. Con `--consola` también cuenta los `[WARN]` de una salida de consola
+(`evidencia/consola_evaluar_ep1_llm_retirado.txt` es la corrida en que detectamos el retiro de GitHub Models).
+
+### Correcciones aplicadas a partir de los hallazgos
+
+| Hallazgo en los registros | Corrección | Dónde |
+|---|---|---|
+| El endpoint de GitHub Models responde HTTP 200 con «OK»: cada llamada falla, se usa el respaldo y se vuelve a intentar en cada paso | Prueba de salud del LLM al iniciar y **disyuntor** (*circuit breaker*): tras un fallo no se llama al LLM durante `LLM_ENFRIAMIENTO_SEG` | `src/llm.py`, `crear_agente` |
+| «¿Cómo actúa como coordinador…?» se bloqueaba como inyección | «actúa como» solo cuenta como orden al inicio de una oración | `src/guardrails.py` |
+| «hablé con el analista» o «estudio para el examen de contabilidad» cambiaban la carrera del perfil | La carrera debe ir justo después del verbo de declaración, o ser el mensaje completo | `src/extraccion.py` |
+| Con un plan pausado, «tengo 2 preguntas» se tomaba como 2 % de avance | Un número suelto solo se acepta con palabras de contexto de un porcentaje | `src/extraccion.py` |
+| «llevo 72%» se leía como nota 7 con 2 % de ponderación | La nota debe terminar en un límite de número | `src/extraccion.py` |
+| Un celular de 9 dígitos se enmascaraba como RUT y uno con +56 no se enmascaraba | Teléfonos chilenos como `[TELEFONO]`; RUT con puntos o guion, o sin ellos si no es un celular | `src/guardrails.py` |
+
+Interruptores en `.env`: `CORRECCIONES_EP3` (1), `LLM_DISYUNTOR` (1), `LLM_ENFRIAMIENTO_SEG` (300), `LLM_VERIFICAR` (1).
+
+### Privacidad de los registros
+
+El evento guarda la consulta **ya enmascarada** (RUT, teléfono y correo) y recortada a 200 caracteres; el alias y la
+sesión se guardan como un **hash** de 10 caracteres. Los logs están fuera del repositorio (`.gitignore`) y las corridas
+de evaluación usan estudiantes ficticios. `analizar_logs.py` revisa el log con patrones de RUT, teléfono y correo, y
+`tests/test_observabilidad.py` lo verifica.
+
 ## Estructura
 
 ```
@@ -273,7 +359,14 @@ datos/                      Calendario académico y reglas académicas (simulado
 tests/                      Pruebas (simulados.py = RAG y LLM de prueba)
 scripts/                    evaluar.py (EP1) y evaluar_agente.py (EP2)
 evaluacion/                 Preguntas, escenarios y resultados
-evidencia/                  Salida de pytest, transcripciones y capturas
+evidencia/                  Salida de pytest, transcripciones, capturas y análisis de logs (EP3)
+dashboard.py                Dashboard de observabilidad (EP3)
+src/observabilidad.py       Métricas por turno, fase y herramienta (EP3)
+src/analisis_logs.py        Reglas de detección de anomalías (EP3)
+src/tablero.py              Datos del dashboard (EP3)
+scripts/observar_agente.py  Escenarios con variabilidad e inyección de fallas (EP3)
+scripts/analizar_logs.py    Reporte de hallazgos y comparación antes / después (EP3)
+evaluacion/observabilidad/  Resultados de cada corrida (EP3)
 docs/                       Diagramas y su generador
 informes/                   Informes y guiones de presentación
 ```

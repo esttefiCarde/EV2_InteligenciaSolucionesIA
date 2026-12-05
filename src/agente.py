@@ -16,11 +16,11 @@ import time
 from datetime import date
 from typing import Callable, Optional
 
-from . import derivacion, guardrails, logger_uso, planificador as pl, razonamiento as rz, router
-from .config import AGENTE_LOG_PATH, CONTACTOS, MAX_ITERACIONES_REACT, SALIDAS_DIR
+from . import derivacion, guardrails, logger_uso, observabilidad as obs, planificador as pl, razonamiento as rz, router
+from .config import AGENTE_LOG_PATH, CONTACTOS, MAX_ITERACIONES_REACT, OBS_LOG_PATH, SALIDAS_DIR
 from .extraccion import extraer_perfil, extraer_porcentaje, normalizar_carrera, numero_suelto
 from .herramientas import AGENTES_EJECUTORES, NOMBRE_TRAMITE, REACTIVAS, Contexto, crear_herramientas, etapa_legible
-from .llm import CONTADOR
+from .llm import CONTADOR, ESTADO_LLM
 from .memoria import MemoriaAgente, contextualizar
 from .modelos import RespuestaAgente
 from .pipeline import _es_saludo
@@ -54,12 +54,15 @@ def _resumen(r: dict) -> str:
 
 class AgenteDuoc:
     def __init__(self, rag: Callable, memoria: MemoriaAgente, chat_llm=None, chat_manager=None,
-                 salidas=SALIDAS_DIR, registrar: bool = True):
+                 salidas=SALIDAS_DIR, registrar: bool = True, log_obs=None):
         self.rag = rag                     # AsistenteDuoc.consultar (pipeline RAG multiagente del EP1)
         self.memoria = memoria
         self.chat = chat_llm               # LLM de los ejecutores (ReAct)
         self.salidas = salidas
         self.registrar = registrar
+        self.log_obs = log_obs             # observabilidad (EP3): un evento por turno; None = no se escribe
+        self.etiquetas: dict = {}          # etiquetas de la corrida (escenario, variante) para el análisis
+        self._obs = obs.MedidorTurno()
         manager = chat_manager or chat_llm
         catalogo = crear_herramientas(Contexto(usuario="catalogo", memoria=memoria, consultar_rag=rag))
         self.planificador_llm = pl.crear_planificador_llm(manager, catalogo) if manager is not None else None
@@ -68,6 +71,8 @@ class AgenteDuoc:
     def conversar(self, mensaje: str, usuario: str = "anonimo", sesion: str = "principal",
                   fecha: Optional[date] = None) -> RespuestaAgente:
         t0, llamadas0 = time.time(), CONTADOR.llamadas
+        errores0, fallbacks0 = CONTADOR.errores, CONTADOR.fallbacks
+        self._obs = medidor = obs.MedidorTurno()
         traza = []
 
         def nota(tipo, texto):
@@ -78,8 +83,15 @@ class AgenteDuoc:
         if sensibles:
             nota("guardrail", f"datos personales enmascarados antes de procesar: {', '.join(sensibles)}")
         r = self._bloqueos(consulta, nota)
+        medidor.marcar("guardrails")
         if r is None:
-            r = self._atender(consulta, usuario, sesion, fecha, nota)
+            try:
+                r = self._atender(consulta, usuario, sesion, fecha, nota)
+            except Exception as e:  # observabilidad: el error queda registrado antes de propagarse
+                medidor.error("agente", f"{type(e).__name__}: {e}")
+                self._registrar_obs(consulta, RespuestaAgente(texto="", estrategia="error"), medidor, usuario,
+                                    sesion, llamadas0, errores0, fallbacks0)
+                raise
         if sensibles:
             r.texto = ("⚠️ Por tu privacidad, no necesito tu RUT ni datos personales; ya los oculté de tu consulta "
                        "y no los guardo.\n\n") + r.texto
@@ -88,6 +100,7 @@ class AgenteDuoc:
         r.llamadas_llm = CONTADOR.llamadas - llamadas0
         r.latencia_ms = int((time.time() - t0) * 1000)
         self._registrar(consulta, r)
+        r.metricas = self._registrar_obs(consulta, r, medidor, usuario, sesion, llamadas0, errores0, fallbacks0)
         return r
 
     # =================================================================== etapas
@@ -163,6 +176,7 @@ class AgenteDuoc:
             nota("memoria", f"largo plazo: {len(recuerdos)} consulta(s) anterior(es) parecida(s); la más cercana del "
                             f"{recuerdos[0]['fecha']} (similitud {recuerdos[0]['similitud']})")
         tramites = mem.tramites(usuario)
+        self._obs.marcar("recordar")
 
         # --------------------------------------------- Manager: estrategia
         herramientas = crear_herramientas(ctx)
@@ -178,24 +192,36 @@ class AgenteDuoc:
         nota("pensamiento", f"Manager · estrategia {r.estrategia}: {r.motivo_estrategia}")
 
         resultado = None
-        if r.estrategia == "reactiva" and self.chat is not None:
+        if r.estrategia == "reactiva" and self.chat is not None and ESTADO_LLM.disponible():
             resultado = self._reactiva(consulta_efectiva, ctx, herramientas, ventana, nota)
             if resultado is not None:
                 r.metodo_plan = "ReAct (AgentExecutor)"
+            self._obs.marcar("react")
+        elif r.estrategia == "reactiva" and self.chat is not None:
+            nota("decision", "Manager: el LLM no está disponible (disyuntor abierto); se usa el plan por reglas")
         if resultado is None:
             if plan is None:
                 contexto = {"ventana": ventana, "perfil": ctx.perfil, "datos": ctx.datos_turno,
                             "tramites": "; ".join(f"{t['tramite']}: {t['etapa']}" for t in tramites),
                             "recuerdos": "; ".join(e["texto"] for e in recuerdos)}
                 planificador_llm = self.planificador_llm if r.estrategia == "planificada" else None
+                if planificador_llm is not None and not ESTADO_LLM.disponible():
+                    nota("decision", "Manager: el LLM no está disponible (disyuntor abierto); se planifica con reglas")
+                    planificador_llm = None
                 p = pl.planificar(consulta_efectiva, r.intencion, contexto, herramientas, planificador_llm)
+                if "el LLM falló" in p["metodo"]:
+                    CONTADOR.fallbacks += 1  # se usa el plan por reglas
+                    ESTADO_LLM.registrar_fallo(p["metodo"])
+                    self._obs.error("llm:planificador", p["metodo"])
                 plan, r.objetivo = p["pasos"], p["objetivo"]
                 r.metodo_plan = r.metodo_plan or p["metodo"]
                 for n in p["notas"]:
                     nota("decision", f"Manager valida el plan del LLM: {n}")
                 nota("pensamiento", f"objetivo: {r.objetivo} · plan ({r.metodo_plan}): "
                                     + " → ".join(f"{x['herramienta']}" for x in plan))
+                self._obs.marcar("planificar")
             resultado = self._ejecutar_plan(plan, consulta_efectiva, ctx, herramientas, nota)
+            self._obs.marcar("ejecutar")
 
         r.plan, r.replanes = resultado["plan"], resultado.get("replanes", 0)
         r.herramientas = [o["herramienta"] for o in resultado["observaciones"]]
@@ -205,6 +231,7 @@ class AgenteDuoc:
             r.texto = self._sintetizar(resultado["observaciones"], r.intencion)
         r.derivado = any(o["herramienta"] == "registrar_derivacion" and not o["resultado"].get("error")
                          for o in resultado["observaciones"])
+        self._obs.marcar("sintetizar")
 
         # ------------------------------------------------- pausa o memorizar
         tema = {"consulta": consulta_efectiva, "intencion": r.intencion}
@@ -227,6 +254,7 @@ class AgenteDuoc:
             etapas = [o["resultado"].get("etapa") for o in resultado["observaciones"] if o["resultado"].get("etapa")]
             mem.guardar_episodio(usuario, consulta_efectiva, (r.objetivo or r.intencion) +
                                  (f" (etapa: {etapas[-1]})" if etapas else ""), r.intencion)
+        self._obs.marcar("memorizar")
         return r
 
     # ================================================== estrategia planificada
@@ -253,12 +281,14 @@ class AgenteDuoc:
             nota("pensamiento", f"paso {i + 1} · {ROL.get(p['agente'], 'Ejecutor')}: {p['objetivo']}")
             args = self._completar_args(p, herramienta, ctx, consulta) if herramienta else dict(p["args"])
             nota("accion", f"{p['herramienta']}({', '.join(f'{k}={v!r}' for k, v in args.items())})")
+            t_h = time.perf_counter()
             try:
                 if herramienta is None:
                     raise KeyError(f"herramienta desconocida: {p['herramienta']}")
                 resultado = herramienta.invoke(args)
             except Exception as e:  # argumentos inválidos u otra falla: la decide el Manager
                 resultado = {"error": f"{type(e).__name__}: {str(e)[:150]}"}
+            self._obs.herramienta(p["herramienta"], (time.perf_counter() - t_h) * 1000, resultado.get("error"))
             iteraciones += 1
             intentos[i] = intentos.get(i, 0) + 1
             p["estado"] = "fallido" if resultado.get("error") else "ok"
@@ -316,6 +346,9 @@ class AgenteDuoc:
             salida = ejecutor.invoke({"input": consulta, "chat_history": ventana,
                                       "perfil": json.dumps(ctx.perfil, ensure_ascii=False) if ctx.perfil else "sin datos"})
         except Exception as e:  # sin red, cuota agotada: el Manager cambia de estrategia
+            CONTADOR.fallbacks += 1
+            ESTADO_LLM.registrar_fallo(e)
+            self._obs.error("llm:react", f"{type(e).__name__}: {e}")
             nota("decision", f"Manager: el agente ReAct falló ({type(e).__name__}); se usa el plan por reglas")
             ctx.fuentes.clear()
             return None
@@ -373,20 +406,43 @@ class AgenteDuoc:
             "llamadas_llm": r.llamadas_llm, "latencia_ms": r.latencia_ms}, ruta=AGENTE_LOG_PATH)
 
 
-def crear_agente(memoria_db=None, salidas=None, registrar: bool = True, dir_vectorial="config") -> AgenteDuoc:
+    def _registrar_obs(self, consulta: str, r: RespuestaAgente, medidor, usuario: str, sesion: str,
+                       llamadas0: int, errores0: int, fallbacks0: int) -> dict:
+        """Observabilidad (EP3): métricas del turno en logs/observabilidad.jsonl, sin datos personales."""
+        metricas = medidor.cerrar()
+        llm = {"llamadas_llm": CONTADOR.llamadas - llamadas0, "llm_errores": CONTADOR.errores - errores0,
+               "llm_fallbacks": CONTADOR.fallbacks - fallbacks0,
+               "llm_configurado": self.chat is not None, "llm_disponible": self.chat is not None and ESTADO_LLM.disponible()}
+        evento = obs.registro_turno(consulta, r, metricas, usuario, sesion, llm, self.etiquetas)
+        if self.log_obs is not None:
+            obs.escribir(evento, self.log_obs)
+        return evento
+
+
+def crear_agente(memoria_db=None, salidas=None, registrar: bool = True, dir_vectorial="config",
+                 log_obs=OBS_LOG_PATH) -> AgenteDuoc:
     """Ensambla el agente: pipeline RAG del EP1 + memoria + LLM de GitHub Models (si hay token).
     memoria_db=":memory:" y dir_vectorial=None crean una memoria temporal (evaluación)."""
-    from .config import LLM_MODEL, LLM_MODEL_MANAGER, MEMORIA_DB, MEMORIA_VECTORIAL_DIR
-    from .llm import crear_chat_llm, crear_embeddings, crear_generador
+    from .config import LLM_MODEL, LLM_MODEL_MANAGER, LLM_VERIFICAR, MEMORIA_DB, MEMORIA_VECTORIAL_DIR
+    from .llm import _generador_fallback, crear_chat_llm, crear_embeddings, crear_generador, verificar_llm
     from .pipeline import AsistenteDuoc
     from .retrieval import abrir_vectorstore, crear_recuperador
 
-    embeddings = crear_embeddings()
-    rag = AsistenteDuoc(generar=crear_generador(), recuperar=crear_recuperador(abrir_vectorstore(embeddings)),
-                        registrar=False)
     chat = crear_chat_llm(LLM_MODEL)
+    generar = None
+    if chat is not None and LLM_VERIFICAR:
+        # Observabilidad (EP3): un proveedor caído puede responder sin error HTTP (GitHub Models devuelve «OK»).
+        # Se verifica al iniciar; si falla, el agente y el RAG arrancan con sus reglas en vez de fallar en cada paso.
+        ok, detalle = verificar_llm(chat)
+        if not ok:
+            print(f"[WARN] El LLM no responde correctamente ({detalle}). El agente usará sus reglas.")
+            chat, generar = None, _generador_fallback
+    embeddings = crear_embeddings()
+    rag = AsistenteDuoc(generar=generar or crear_generador(),
+                        recuperar=crear_recuperador(abrir_vectorstore(embeddings)), registrar=False)
     manager = crear_chat_llm(LLM_MODEL_MANAGER) if chat is not None and LLM_MODEL_MANAGER != LLM_MODEL else chat
     memoria = MemoriaAgente(memoria_db or MEMORIA_DB, embeddings=embeddings,
                             dir_vectorial=MEMORIA_VECTORIAL_DIR if dir_vectorial == "config" else dir_vectorial)
     return AgenteDuoc(rag=rag.consultar, memoria=memoria,
-                      chat_llm=chat, chat_manager=manager, salidas=salidas or SALIDAS_DIR, registrar=registrar)
+                      chat_llm=chat, chat_manager=manager, salidas=salidas or SALIDAS_DIR, registrar=registrar,
+                      log_obs=log_obs)

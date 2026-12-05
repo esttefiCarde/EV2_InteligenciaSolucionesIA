@@ -1,0 +1,60 @@
+Microsoft Windows [Versión 10.0.19045.6466]
+(c) Microsoft Corporation. Todos los derechos reservados.
+
+C:\EV2_AsistenteDuocUC\EV2_InteligenciaSolucionesIA>c:\EV2_AsistenteDuocUC\EV2_InteligenciaSolucionesIA\venv\Scripts\activate.bat
+
+(venv) C:\EV2_AsistenteDuocUC\EV2_InteligenciaSolucionesIA>cd asistente_estudiantes_duoc
+El sistema no puede encontrar la ruta especificada.
+
+(venv) C:\EV2_AsistenteDuocUC\EV2_InteligenciaSolucionesIA>python -m venv venv
+Unable to copy 'C:\\Users\\estef\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\venv\\scripts\\nt\\venvlauncher.exe' to 'C:\\EV2_AsistenteDuocUC\\EV2_InteligenciaSolucionesIA\\venv\\Scripts\\python.exe'
+
+(venv) C:\EV2_AsistenteDuocUC\EV2_InteligenciaSolucionesIA>venv\Scripts\Activate 
+
+(venv) C:\EV2_AsistenteDuocUC\EV2_InteligenciaSolucionesIA>python scripts/evaluar.py 
+Loading weights: 100%|██████████████████████████████████████████████████████████████████████████████████████████████████████████████| 199/199 [00:01<00:00, 119.64it/s]
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+C:\EV2_AsistenteDuocUC\EV2_InteligenciaSolucionesIA\src\retrieval.py:28: UserWarning: Relevance scores must be between 0 and 1, got [(Document(id='ley_19628-000', metadata={'fuente': 'Ley N° 19.628 (BCN)', 'seccion': 'Ley N° 19.628 sobre Protección de la Vida Privada – RESUMEN PROVISORIO DEL EQUIPO', 'version': 'vigente', 'area': 'administrativo', 'chunk': 0, 'url': 'https://www.bcn.cl/leychile/navegar?idNorma=141599', 'doc_id': 'ley_19628', 'origen': 'externo'}, page_content='# Ley N° 19.628 sobre Protección de la Vida Privada – RESUMEN PROVISORIO DEL EQUIPO  \nAviso: resumen elaborado por el equipo solo para pruebas. Reemplazar por el texto oficial descargado desde la Biblioteca del Congreso Nacional (bcn.cl) y verificar su vigencia.'), -0.026485204696655273), (Document(id='ley_19628-003', metadata={'origen': 'externo', 'url': 'https://www.bcn.cl/leychile/navegar?idNorma=141599', 'doc_id': 'ley_19628', 'version': 'vigente', 'fuente': 'Ley N° 19.628 (BCN)', 'seccion': 'Implicancia para el asistente', 'chunk': 3, 'area': 'administrativo'}, page_content='## Implicancia para el asistente\nUn asistente institucional no debe solicitar ni almacenar datos personales o sensibles (RUT, notas, situación académica) sin una base de tratamiento adecuada y autorizada por la institución.'), -0.0674670934677124)]
+  return vs.similarity_search_with_relevance_scores(pregunta, k=k, filter=filtro)
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+[WARN] Error invocando LLM remoto (Unexpected response type from OpenAI-compatible endpoint. Expected a dict or openai.BaseModel, got str: 'OK\r\n'). Usando generador local.
+{
+  "modo": "completo",
+  "n": 22,
+  "precision_enrutamiento": 1.0,
+  "acierto_derivacion": 0.773,
+  "acierto_recuperacion": 0.706,
+  "tasa_citas": 1.0,
+  "latencia_media_ms": 823
+}
+Detalle guardado en evaluacion\resultados_completo.json
