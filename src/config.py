@@ -52,17 +52,6 @@ CALENDARIO_PATH = DATOS_DIR / "calendario_academico_simulado.json"
 REGLAS_PATH = DATOS_DIR / "reglas_academicas.json"
 AGENTE_LOG_PATH = ROOT / "logs" / "agente.jsonl"
 
-# --- Observabilidad (EP3) ------------------------------------------------
-OBS_LOG_PATH = ROOT / "logs" / "observabilidad.jsonl"     # un evento por turno con métricas
-OBS_DIR = ROOT / "evaluacion" / "observabilidad"          # resultados de cada corrida (antes / después)
-# Disyuntor del LLM: tras un fallo, deja de llamar al LLM durante N segundos y usa el respaldo local
-LLM_DISYUNTOR = os.getenv("LLM_DISYUNTOR", "1") != "0"
-LLM_ENFRIAMIENTO_SEG = int(os.getenv("LLM_ENFRIAMIENTO_SEG", 300))
-LLM_VERIFICAR = os.getenv("LLM_VERIFICAR", "1") != "0"    # prueba de salud del LLM al iniciar
-# Correcciones derivadas del análisis de observabilidad. "0" reproduce el comportamiento de la EP2
-# (solo para medir el antes y el después con los mismos escenarios).
-CORRECCIONES_EP3 = os.getenv("CORRECCIONES_EP3", "1") != "0"
-
 # --- Catálogos -----------------------------------------------------------
 AREAS = {
     "academico": "Académico",

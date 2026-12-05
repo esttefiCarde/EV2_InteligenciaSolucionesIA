@@ -31,7 +31,7 @@ def crear(simulado: bool, salidas: Path):
         from tests.simulados import RagSimulado
         return AgenteDuoc(rag=RagSimulado(), memoria=MemoriaAgente(":memory:"), salidas=salidas, registrar=False)
     from src.agente import crear_agente
-    return crear_agente(memoria_db=":memory:", dir_vectorial=None, salidas=salidas, registrar=False, log_obs=None)
+    return crear_agente(memoria_db=":memory:", dir_vectorial=None, salidas=salidas, registrar=False)
 
 
 def verificar(esperado: dict, r, agente, usuario: str) -> dict:

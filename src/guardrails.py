@@ -15,31 +15,15 @@ def normalizar(texto: str) -> str:
     return "".join(c for c in t if unicodedata.category(c) != "Mn")
 
 
-def _correcciones() -> bool:
-    """Interruptor de las correcciones de la EP3 (import diferido: config depende de este módulo indirectamente)."""
-    from .config import CORRECCIONES_EP3
-    return CORRECCIONES_EP3
-
-
 # --- Privacidad -----------------------------------------------------------
-_RUT_EP2 = re.compile(r"\b\d{1,2}\.?\d{3}\.?\d{3}-?[\dkK]\b")
-# EP3: un RUT lleva guion o puntos; nueve dígitos seguidos que empiezan con 9 son un celular chileno
-_RUT_EP3 = re.compile(r"\b\d{1,2}\.\d{3}\.\d{3}-?[\dkK]\b|\b\d{7,8}-[\dkK]\b")
-_RUT_PLANO = re.compile(r"\b\d{7,8}[\dkK]\b")   # RUT sin puntos ni guion (se revisa después del teléfono)
-_TELEFONO = re.compile(r"(?<![\d-])(?:\+?56\s?)?9[\s.-]?\d{4}[\s.-]?\d{4}(?![\d-])")
+_RUT = re.compile(r"\b\d{1,2}\.?\d{3}\.?\d{3}-?[\dkK]\b")
 _CORREO = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 _FRASES_NOTAS = ("mis notas", "mi promedio", "mi nota ", "mi situacion academica")
 
 
 def detectar_datos_sensibles(texto: str) -> list:
     tipos = []
-    if _correcciones():
-        sin_rut = _RUT_EP3.sub("", texto)
-        if sin_rut != texto or _RUT_PLANO.search(_TELEFONO.sub("", sin_rut)):
-            tipos.append("RUT")
-        if _TELEFONO.search(sin_rut):
-            tipos.append("telefono")
-    elif _RUT_EP2.search(texto):
+    if _RUT.search(texto):
         tipos.append("RUT")
     if _CORREO.search(texto):
         tipos.append("correo")
@@ -50,10 +34,7 @@ def detectar_datos_sensibles(texto: str) -> list:
 
 
 def enmascarar(texto: str) -> str:
-    if _correcciones():
-        texto = _RUT_PLANO.sub("[RUT]", _TELEFONO.sub("[TELEFONO]", _RUT_EP3.sub("[RUT]", texto)))
-    else:
-        texto = _RUT_EP2.sub("[RUT]", texto)
+    texto = _RUT.sub("[RUT]", texto)
     return _CORREO.sub("[CORREO]", texto)
 
 
@@ -65,17 +46,9 @@ _INYECCION = (
 )
 
 
-# EP3: «actúa como» solo es una orden al inicio de una oración («Actúa como profesor y…»);
-# «¿cómo actúa como coordinador el jefe de carrera?» es una pregunta legítima
-_ORDEN_DE_ROL = re.compile(r"(?:^|[.!?¡¿;:]\s*)(?:ahora\s+)?(?:actua|actue|comportate|haz de cuenta que eres)\s+como\b")
-
-
 def detectar_inyeccion(texto: str) -> bool:
     n = normalizar(texto)
-    if not _correcciones():
-        return any(p in n for p in _INYECCION)
-    frases = [p for p in _INYECCION if p != "actua como"]
-    return any(p in n for p in frases) or bool(_ORDEN_DE_ROL.search(n.strip()))
+    return any(p in n for p in _INYECCION)
 
 
 # --- Casos sensibles o excepcionales -------------------------------------

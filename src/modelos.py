@@ -43,7 +43,6 @@ class RespuestaAgente:
     datos_sensibles: list = field(default_factory=list)
     llamadas_llm: int = 0
     latencia_ms: int = 0
-    metricas: dict = field(default_factory=dict)   # observabilidad (EP3): latencia por fase, recursos, errores
 
 
 @dataclass
