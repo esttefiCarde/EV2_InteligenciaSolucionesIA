@@ -5,7 +5,7 @@
   "acierto_derivacion": 0.773,
   "acierto_recuperacion": 0.706,
   "tasa_citas": 1.0,
-  "latencia_media_ms": 823,
+  "latencia_media_ms": 67,
   "detalle": [
     {
       "id": 1,
